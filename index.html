@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>my-ai-alarm</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:5vh 4vw;max-width:880px;font:17px/1.6 system-ui;background:#fff9ec;color:#123d39}
+header,article,footer,section{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+header b,article b{margin-right:auto}article{border-top:1px solid #abc2b6;padding:1.2rem 0}
+strong{font-size:clamp(36px,9vw,74px);letter-spacing:-.05em;display:block}
+button,input,select,dialog{font:inherit;color:inherit;border:1px solid #91a99d;background:#fffdf7;border-radius:12px;padding:.52rem .85rem}
+button{cursor:pointer}button:hover{border-color:#123d39}.primary{background:#15594d;color:white}
+button:disabled{opacity:.55;cursor:default}aside,#error{color:#a43719;white-space:pre-wrap}
+dialog{max-width:min(94vw,480px);padding:2rem}dialog::backdrop{background:#002d2880}
+form{display:grid;gap:.7rem}#ring{padding-top:6vh;text-align:center}#ring button{width:100%;height:25vh;font-size:clamp(32px,7vw,64px);margin:.5rem 0}
+small{display:block;overflow-wrap:anywhere}footer{margin-top:2rem}
+</style>
+<aside id="error" role="alert"></aside><aside id="alerts"></aside>
+<main></main><dialog><form></form></dialog>
+<script>
+const $=s=>document.querySelector(s),main=$('main'),dialog=$('dialog'),form=$('form')
+let w={},state,online=false,signature='',noticed='',testing=false
+function node(parent,tag,text,props={}){
+ const n=document.createElement(tag);n.textContent=text??'';Object.assign(n,props);parent.append(n);return n
+}
+function button(parent,text,fn,cls=''){
+ return node(parent,'button',text,{type:'button',onclick:fn,className:cls})
+}
+async function post(p){
+ const control=['stop','snooze'].includes(p.op)
+ try{
+  if(!online)throw Error(w.offline)
+  const res=await fetch('/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p),signal:AbortSignal.timeout(p.op==='test'?300000:control?10000:30000)})
+  const data=await res.json()
+  if(!res.ok)throw Error(w[data.error]||data.error)
+  $('#error').textContent=''
+  if(p.op==='test'&&!p.silent)confirm(w.heard)
+  await refresh()
+ }catch(e){$('#error').textContent=(control?w.failed+' · ':'')+e.message}
+}
+function edit(a,once=false){
+ const version=state.version
+ form.replaceChildren()
+ node(form,'b',once?w.once+' · '+a.day:a?w.edit:w.add)
+ const at=node(form,'input','',{type:'time',required:true,value:once?a.next.slice(11,16):a?.at||'07:00'})
+ let fields
+ if(!once){
+  const label=node(form,'input','',{placeholder:w.label,value:a?.label||'',maxLength:200})
+  node(form,'small',w.days)
+  const days=node(form,'div')
+  for(let i=1;i<=7;i++){
+   const l=node(days,'label',i)
+   node(l,'input','',{type:'checkbox',value:i,checked:a?.days.includes(i)||false})
+  }
+  const enabled=node(node(form,'label',w.on),'input','',{type:'checkbox',checked:a?.enabled??true})
+  function select(values,current,title){
+   const el=node(node(form,'label',title),'select')
+   values.forEach((x,i)=>node(el,'option',x,{value:title?x:i,selected:(title?x:i)===current}))
+   return el
+  }
+  const level=select(w.level,a?.level??1),minutes=select([5,10,15,20,30],a?.minutes??10,w.minutes),count=select([0,1,2,3,4,5],a?.count??3,w.count)
+  fields=()=>({at:at.value,days:[...days.querySelectorAll(':checked')].map(x=>+x.value),enabled:enabled.checked,label:label.value,level:+level.value,minutes:+minutes.value,count:+count.value})
+ }
+ node(form,'button',w.save,{className:'primary'})
+ button(form,w.cancel,()=>dialog.close())
+ form.onsubmit=e=>{
+  e.preventDefault();dialog.close()
+  post({version,id:a?.id,...(once?{op:'once',date:a.day,at:at.value}:{op:a?'edit':'add',fields:fields()})})
+ }
+ dialog.showModal()
+}
+function draw(s){
+ const r=s.active,alerts=$('#alerts')
+ const notice=JSON.stringify([s.warnings,s.fallback,s.missed])
+ if(notice!==noticed){
+  // rebuild only on change, otherwise the Dismiss button is replaced under the pointer
+  noticed=notice;alerts.textContent=[...s.warnings,s.fallback?w.device:''].filter(Boolean).join('\n')
+  if(s.missed.length){node(alerts,'div',w.miss+' '+s.missed.join(', '));button(alerts,w.close,()=>post({op:'dismiss'}))}
+ }
+ const key=JSON.stringify([r?.id,r?.phase,r?.left,s.version,s.last?.id,s.alarms.map(a=>a.next),testing])
+ if(key===signature)return
+ signature=key;main.replaceChildren()
+ if(r){
+  dialog.close()
+  const panel=node(main,'div','',{id:'ring'})
+  node(panel,'h2',(r.phase==='phone'?w.phone:r.phase==='sleep'?w.waiting:w.ringing)+' · '+r.alarm.label)
+  button(panel,w.stop,()=>post({op:'stop',token:r.id}),'primary')
+  button(panel,w.nap+' +'+r.alarm.minutes+' '+w.unit,()=>post({op:'snooze',token:r.id})).disabled=!r.left||r.phase==='sleep'
+  if(!r.left)node(panel,'p',w.limit)
+  return
+ }
+ const h=node(main,'header');node(h,'b',w.title)
+ button(h,w.test,async()=>{testing=true;draw(state);await post({op:'test'});testing=false;draw(state)}).disabled=testing
+ button(h,'+ '+w.add,()=>edit(null),'primary')
+ const first=s.alarms.map(a=>a.next).filter(Boolean).sort()[0]
+ node(main,'p',w.next+' · '+(first?.slice(0,10)||'—'))
+ node(main,'strong',first?.slice(11,16)||'—')
+ node(main,'p','',{id:'remaining'})
+ for(const a of s.alarms){
+  const row=node(main,'article'),label=node(row,'b',(a.enabled?'● ':'○ ')+a.at+' '+a.label)
+  node(label,'small',(a.days.join(' ')||a.date)+' · '+(a.next||'—'))
+  button(row,w.edit,()=>edit(a))
+  const version=s.version
+  button(row,a.skip?w.undo:w.skip,()=>post({op:'skip',version,id:a.id,undo:!!a.skip})).disabled=!a.next&&!a.skip
+  button(row,w.once,()=>edit(a,true)).disabled=!a.next
+  button(row,w.remove,()=>{if(confirm(w.remove+' '+a.at+'?'))post({op:'remove',version,id:a.id})})
+ }
+ const last=s.last
+ node(main,'footer',w.last+' · '+(last?new Date(last.due*1000).toLocaleString()+' · '+w[last.reason]+(last.fallback?' · '+w.device:''):'—'))
+ if(s.phone)node(main,'small',w.phone)
+}
+function duration(seconds){
+ const m=Math.ceil(seconds/60),h=Math.floor(m/60)
+ return (h?h+' '+w.hour+' ':'')+m%60+' '+w.unit
+}
+async function refresh(){
+ try{
+  const res=await fetch('/state',{signal:AbortSignal.timeout(1800),cache:'no-store'})
+  if(!res.ok)throw Error()
+  state=await res.json();online=true;w=state.words;document.title=w.title;draw(state)
+  const left=state.alarms.map(a=>a.remaining).filter(x=>x!==null)
+  if($('#remaining')&&left.length)$('#remaining').textContent=w.left+' · '+duration(Math.min(...left))
+ }catch(e){online=false;noticed='';$('#alerts').textContent=w.offline||e.message;dialog.close()}
+}
+refresh();setInterval(refresh,1000)
+</script></html>

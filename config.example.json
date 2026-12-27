@@ -1,0 +1,15 @@
+{
+  "language": "zh",
+  "port": 8767,
+  "interval_minutes": 3,
+  "rounds": 10,
+  "levels": [40, 55, 70],
+  "boost": 60,
+  "device": "",
+  "voice": [],
+  "timeout": 15,
+  "phone_start": [],
+  "phone_stop": [],
+  "phone_minutes": 5,
+  "phrases": null
+}

@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+
+# data, if MY_AI_ALARM_HOME points into this folder
+/config.json
+/alarms.json
+/volume.json
+/token.json
+/request.*
+*.json.good
+/tone.wav
+/tone.tmp
+/error.log
+*.lock
+/tmp*
