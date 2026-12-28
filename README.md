@@ -1,8 +1,12 @@
 # my-ai-alarm 1.0.2
 
-We use this approach ourselves and put it on GitHub for anyone who might find it useful. Maintenance is infrequent and we do not accept pull requests. This version is a rewrite and has not had long-term use by us. [中文](README.zh-CN.md)
+**Lets your AI assistant (or you) set, change and stop alarms on your computer from the command line. Alarms ring with a spoken label, and you stop or snooze them on a browser page.**
 
-**No alarm will sound while the computer is asleep, logged out, stuck at login after a restart, shut down or out of power. Set a backup phone alarm for anything important.** The app cannot wake the computer or tell whether you are awake. It needs no internet connection.
+Needs Python 3.9+ (standard library only, nothing to install), no internet · Windows, macOS or Linux speech tools · [中文](README.zh-CN.md)
+
+**No alarm will sound while the computer is asleep, logged out, stuck at login after a restart, shut down or out of power. Set a backup phone alarm for anything important.** The app cannot wake the computer or tell whether you are awake.
+
+We use this approach ourselves and put it on GitHub for anyone who might find it useful. Maintenance is infrequent and we do not accept pull requests. This version is a rewrite and has not had long-term use by us.
 
 ## First run
 
